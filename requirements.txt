@@ -1,7 +1,16 @@
-kaggle
-pandas
-python-dotenv
-six
-ipykernel
-matplotlib
-streamlit
+# Data ingestion
+kaggle==2.2.5
+python-dotenv==1.2.4
+six==1.17.0
+
+# Data processing
+numpy==2.5.5
+pandas==3.1.1
+
+# Visualization & dashboard
+altair==6.3.0
+matplotlib==3.11.2
+streamlit==1.67.0
+
+# Notebooks
+ipykernel==7.4.0
