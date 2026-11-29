@@ -1,4 +1,4 @@
-"""Shared data loading and sidebar filters for the Streamlit app. Everything is read from data/bdb2027.sqlite."""
+"""Shared data loading and simple sidebar filters for the Streamlit app."""
 
 import sqlite3
 from pathlib import Path
@@ -8,13 +8,38 @@ import streamlit as st
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "bdb2027.sqlite"
 
-# Chart colors (validated categorical palette: blue, orange, aqua)
+# Chart colors
 BLUE = "#2a78d6"
 ORANGE = "#eb6834"
-RED = "#e34948"
-GRAY = "#f0efec"
+TEAL = "#1f9d8b"
+GRAY = "#9aa0a6"
 
-POSITION_GROUPS = ["DB", "DL", "OL", "TE", "WR"]
+POSITION_GROUPS = ["WR", "TE", "DB", "DL", "OL"]
+POSITION_LABELS = {
+    "All": "All positions",
+    "WR": "WR — Wide Receivers",
+    "TE": "TE — Tight Ends",
+    "DB": "DB — Defensive Backs",
+    "DL": "DL — Defensive Line",
+    "OL": "OL — Offensive Line",
+}
+POS_COLORS = {
+    "WR": "#2a78d6",
+    "DB": "#1f9d8b",
+    "TE": "#8b5cf6",
+    "DL": "#eb6834",
+    "OL": "#e34948",
+}
+
+# Featured iconic combine drills (instead of overwhelming users with all 56 raw drills)
+FEATURED_DRILLS = [
+    "THREE_CONE_DRILL",
+    "FORTY_YARD_DASH",
+    "SHORT_SHUTTLE",
+    "GAUNTLET_DRILL",
+    "PASS_RUSH_DRILL",
+    "W_DRILL",
+]
 
 # Combine measurements: column -> (label, lower_is_better)
 DRILLS = {
@@ -41,20 +66,37 @@ def query(sql: str, params: tuple = ()) -> pd.DataFrame:
         return pd.read_sql(sql, con, params=params)
 
 
-# ---------- Sidebar filters shared by every page ----------
+# ---------- Simple sidebar filters shared by every page ----------
 
-def sidebar_filters() -> tuple[list[str], list[int]]:
-    """Position group and draft year filters. Their values carry over when you switch pages."""
+def sidebar_filters(show_position: bool = True) -> tuple[list[str], list[int]]:
+    """Simple single-choice sidebar filters that carry over between pages."""
     years = [2023, 2024, 2025]
-    for key, default in [("positions", POSITION_GROUPS), ("years", years)]:
-        # Re-assigning keeps the widget value when moving between pages
-        st.session_state[key] = st.session_state.get(key, default)
+    pos_options = ["All"] + POSITION_GROUPS
+    year_options = ["All"] + years
+
+    if "pos_choice" not in st.session_state:
+        st.session_state["pos_choice"] = "All"
+    if "year_choice" not in st.session_state:
+        st.session_state["year_choice"] = "All"
 
     st.sidebar.header("Filters")
-    st.sidebar.multiselect("Position group", POSITION_GROUPS, key="positions")
-    st.sidebar.multiselect("Draft year", years, key="years")
-    st.sidebar.caption("DB = defensive backs, DL = defensive line, OL = offensive line, TE = tight ends, WR = wide receivers")
-    return st.session_state.positions, st.session_state.years
+    if show_position:
+        st.sidebar.selectbox(
+            "Position",
+            pos_options,
+            key="pos_choice",
+            format_func=lambda p: POSITION_LABELS[p],
+        )
+    st.sidebar.selectbox(
+        "Draft year",
+        year_options,
+        key="year_choice",
+        format_func=lambda y: "All years (2023–2025)" if y == "All" else str(y),
+    )
+
+    chosen_pos = POSITION_GROUPS if st.session_state["pos_choice"] == "All" else [st.session_state["pos_choice"]]
+    chosen_years = years if st.session_state["year_choice"] == "All" else [int(st.session_state["year_choice"])]
+    return chosen_pos, chosen_years
 
 
 def apply_filters(df: pd.DataFrame, positions: list[str], years: list[int]) -> pd.DataFrame:
@@ -64,26 +106,8 @@ def apply_filters(df: pd.DataFrame, positions: list[str], years: list[int]) -> p
 # ---------- Cached queries ----------
 
 @st.cache_data
-def list_tables() -> pd.DataFrame:
-    names = query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")["name"]
-    rows = [query(f'SELECT COUNT(*) AS n FROM "{t}"')["n"][0] for t in names]
-    return pd.DataFrame({"table": names, "rows": rows})
-
-
-@st.cache_data
-def load_table(name: str, limit: int | None = None) -> pd.DataFrame:
-    sql = f'SELECT * FROM "{name}"' + (f" LIMIT {int(limit)}" if limit else "")
-    return query(sql)
-
-
-@st.cache_data
-def players() -> pd.DataFrame:
-    return query("SELECT * FROM players")
-
-
-@st.cache_data
 def combine_results() -> pd.DataFrame:
-    """One row per player: combine results, player info and career outcomes."""
+    """One row per player: combine results, player info, and career outcomes."""
     df = query(
         """
         SELECT c.*, c.combine_position AS position_group,
@@ -96,15 +120,10 @@ def combine_results() -> pd.DataFrame:
         LEFT JOIN player_career_successes s ON s.nfl_id = c.nfl_id
         """
     )
-    df["honors"] = (df[["pro_bowl_original_ballot", "ap_all_pro_1st_team", "ap_all_pro_2nd_team"]].fillna(0).sum(axis=1) > 0)
-    df["honors"] = df["honors"].map({True: "Pro Bowl / All-Pro", False: "Other players"})
+    is_star = df[["pro_bowl_original_ballot", "ap_all_pro_1st_team", "ap_all_pro_2nd_team"]].fillna(0).sum(axis=1) > 0
+    df["honors"] = is_star.map({True: "Pro Bowl / All-Pro", False: "Other players"})
     df["drafted"] = df["draft_round"].notna()
     return df
-
-
-def rank_corr(a: pd.Series, b: pd.Series) -> float:
-    """Spearman rank correlation (Pearson correlation of the ranks), without needing scipy."""
-    return a.rank().corr(b.rank())
 
 
 def with_percentiles(df: pd.DataFrame) -> pd.DataFrame:

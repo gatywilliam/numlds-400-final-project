@@ -1,7 +1,6 @@
 # Visualization website
 
-A Streamlit website for exploring the Big Data Bowl data. Streamlit turns Python scripts into
-web pages, so it runs in the browser like a normal site.
+A streamlined Streamlit website highlighting the most interesting findings from the NFL Big Data Bowl 2027 data.
 
 ## Run
 
@@ -18,32 +17,15 @@ It opens at http://localhost:8501.
 
 | File | Page |
 |---|---|
-| `app.py` | Home: project summary, headline numbers, list of tables |
-| `pages/1_Drill_Viewer.py` | A player's path in any combine drill (Will's field plot), speed and acceleration over time, top-speed leaderboard |
-| `pages/2_Combine_Results.py` | Players per position, 40-yard dash by position, weight vs 40 time, athleticism by draft round, drill distributions |
-| `pages/3_Combine_vs_Career.py` | Do good combine results go with more NFL games/snaps? Quartile bars, scatter with Pro Bowlers, drill x position heatmap |
-| `pages/4_Route_Separation.py` | WR/TE: separation by route, catch rate by separation, combine drill vs separation |
-| `pages/5_Player_Profile.py` | One player's combine percentiles vs their position group, career and NFL stats, compare two players |
-| `pages/6_Data_Explorer.py` | Browse any table and its summary stats |
+| `app.py` | **Key Highlights**: headline stats, size vs speed by position, and athleticism vs draft rate |
+| `pages/1_Drill_Viewer.py` | **Drill Viewer**: field path plot for iconic combine drills, speed over time, and top-10 fastest leaderboard |
+| `pages/2_Combine_to_NFL.py` | **Combine to NFL**: playing time by athleticism tier, athleticism by draft round, Pro Bowl / All-Pro stars, and 40-yard dash by position |
+| `pages/3_Route_Separation.py` | **Route Separation**: catch rate by separation, separation by route, and most open receivers |
+| `pages/4_Player_Spotlight.py` | **Player Spotlight**: look up any player's combine percentiles and NFL stats, or compare two players |
 
-The sidebar filters (position group, draft year) apply to every page and stay set when you switch pages.
+Simple sidebar filters (position and draft year) apply across pages.
 
 Shared code:
 
-- `data.py`: all database queries (cached so pages load fast), the sidebar filters, chart colors, and the list of combine drills.
+- `data.py`: cached SQLite queries, color palette, featured drills, and sidebar filters.
 - `field.py`: NFL field drawing and drill path plot, adapted from `src/local_eda_wgaty.ipynb`.
-
-## Adding a page
-
-Create `pages/4_My_Page.py`. It shows up in the sidebar automatically. Start it with:
-
-```python
-import streamlit as st
-from data import query, require_db, sidebar_filters
-
-st.set_page_config(page_title="My Page", layout="wide")
-require_db()
-positions, years = sidebar_filters()  # call this on every page so the filters carry over
-st.title("My Page")
-df = query("SELECT * FROM players")
-```
