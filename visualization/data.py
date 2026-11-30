@@ -1,6 +1,8 @@
 """Shared data loading and simple sidebar filters for the Streamlit app."""
 
 import sqlite3
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -59,6 +61,18 @@ def require_db() -> None:
     if not DB_PATH.exists():
         st.error(f"Database not found at `{DB_PATH}`. Run `python src/load_data.py` from the repo root first.")
         st.stop()
+
+
+def render_page(page_id: str, render_fn: Callable[[], None]) -> None:
+    """Render a page inside a single main slot and flush it on page switches so stale charts never bleed across pages."""
+    slot = st.empty()
+    if st.session_state.get("_active_page") != page_id:
+        st.session_state["_active_page"] = page_id
+        slot.empty()
+        time.sleep(0.08)
+        st.rerun()
+    with slot.container():
+        render_fn()
 
 
 def query(sql: str, params: tuple = ()) -> pd.DataFrame:
