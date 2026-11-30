@@ -1,4 +1,5 @@
 kaggle
+jupyter
 matplotlib
 pandas
 python-dotenv
