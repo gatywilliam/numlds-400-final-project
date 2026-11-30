@@ -138,5 +138,6 @@ st.markdown(
 - **Combine to NFL** — See how athleticism connects to draft round, playing time, and Pro Bowl / All-Pro stars.
 - **Route Separation** — See how getting open boosts catch rate, which routes create the most space, and the NFL's most open receivers.
 - **Player Spotlight** — Look up any player's combine percentiles and NFL stats, or compare two players side by side.
+- **OL Model Results** — Ryan's offensive line modeling study: how 10 Hz combine movement mechanics predict pass & run blocking far better than standard combine tests.
 """
 )
