@@ -3,5 +3,6 @@ pandas
 python-dotenv
 six
 ipykernel
-scipy
+networkx
 matplotlib
+scipy
