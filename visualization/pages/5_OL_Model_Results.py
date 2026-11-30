@@ -98,208 +98,202 @@ def ol_pass_protection() -> tuple[pd.DataFrame, pd.DataFrame]:
     return ol, by_ctx
 
 
-with st.container(key="page_ol_model_results"):
-    st.title("OL Combine Movement & Blocking Model")
+st.title("OL Combine Movement & Blocking Model")
+st.caption(
+    "Results from the team's Offensive Line modeling study (`src/eda_ol/ol_eda.ipynb`): "
+    "standard combine numbers predict playing time, while 10 Hz movement mechanics predict actual NFL blocking quality."
+)
+
+# ---- Headline KPI Cards ----
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Pass Protection Model", "r = +0.45", "vs +0.08 base combine", delta_color="off")
+c2.metric("Run Blocking Model", "r = +0.43", "vs -0.05 base combine", delta_color="off")
+c3.metric("Overall Blocking Model", "r = +0.59", "vs -0.03 base combine", delta_color="off")
+c4.metric("Top vs Bottom Third Gap", "+1.8 pts/block", "pass · +3.3 pts run success", delta_color="off")
+
+st.divider()
+
+# ---- 1. Core Findings: Base vs Movement + Feature Engineering Lift ----
+left, right = st.columns(2)
+
+with left:
+    st.subheader("Base Combine Tests vs 10 Hz Movement Model")
     st.caption(
-        "Results from the team's Offensive Line modeling study (`src/eda_ol/ol_eda.ipynb`): "
-        "standard combine numbers predict playing time, while 10 Hz movement mechanics predict actual NFL blocking quality."
+        "Held-out Spearman rank correlation (50 × 5-fold CV). Standard tests rank playing time (+0.60) but not blocking quality; "
+        "the top-12 movement model flips that."
     )
-
-    # ---- Headline KPI Cards ----
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Pass Protection Model", "r = +0.45", "vs +0.08 base combine", delta_color="off")
-    c2.metric("Run Blocking Model", "r = +0.43", "vs -0.05 base combine", delta_color="off")
-    c3.metric("Overall Blocking Model", "r = +0.59", "vs -0.03 base combine", delta_color="off")
-    c4.metric("Top vs Bottom Third Gap", "+1.8 pts/block", "pass · +3.3 pts run success", delta_color="off")
-
-    st.divider()
-
-    # ---- 1. Core Findings: Base vs Movement + Feature Engineering Lift ----
-    left, right = st.columns(2)
-
-    with left:
-        st.subheader("Base Combine Tests vs 10 Hz Movement Model")
-        st.caption(
-            "Held-out Spearman rank correlation (50 × 5-fold CV). Standard tests rank playing time (+0.60) but not blocking quality; "
-            "the top-12 movement model flips that."
+    model_df = pd.DataFrame(
+        [
+            {"Target": "Pass protection", "Model": "Base combine & college", "r": 0.08},
+            {"Target": "Pass protection", "Model": "Top 12 movement features", "r": 0.45},
+            {"Target": "Run blocking", "Model": "Base combine & college", "r": -0.05},
+            {"Target": "Run blocking", "Model": "Top 12 movement features", "r": 0.43},
+            {"Target": "Overall blocking", "Model": "Base combine & college", "r": -0.03},
+            {"Target": "Overall blocking", "Model": "Top 12 movement features", "r": 0.59},
+            {"Target": "Playing time", "Model": "Base combine & college", "r": 0.60},
+            {"Target": "Playing time", "Model": "Top 12 movement features", "r": 0.14},
+        ]
+    )
+    target_order = ["Pass protection", "Run blocking", "Overall blocking", "Playing time"]
+    bars = (
+        alt.Chart(model_df)
+        .mark_bar(cornerRadiusEnd=4)
+        .encode(
+            x=alt.X("Target:N", sort=target_order, title=None, axis=alt.Axis(labelAngle=0)),
+            xOffset=alt.XOffset("Model:N", sort=["Base combine & college", "Top 12 movement features"]),
+            y=alt.Y("r:Q", title="Held-out rank correlation (r)", scale=alt.Scale(domain=[-0.15, 0.72])),
+            color=alt.Color(
+                "Model:N",
+                title=None,
+                scale=alt.Scale(domain=["Base combine & college", "Top 12 movement features"], range=[GRAY, BLUE]),
+                legend=alt.Legend(orient="top"),
+            ),
+            tooltip=["Target", "Model", alt.Tooltip("r:Q", format="+.2f", title="Held-out r")],
         )
-        model_df = pd.DataFrame(
+    )
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#444", strokeWidth=1).encode(y="y:Q")
+    st.altair_chart((bars + zero).properties(height=340), width="stretch")
+
+with right:
+    st.subheader("Lift From Custom Movement Features")
+    st.caption(
+        "Adding two engineered features (step-matched kick exit & wave sustained acceleration) to 10 standard drill features."
+    )
+    lift_df = pd.DataFrame(
+        [
+            {"Feature Set": "10 standard drill features", "Grade": "Pass protection", "r": 0.15},
+            {"Feature Set": "+ Kick exit", "Grade": "Pass protection", "r": 0.32},
+            {"Feature Set": "+ Sustained accel", "Grade": "Pass protection", "r": 0.15},
+            {"Feature Set": "+ Both derived features", "Grade": "Pass protection", "r": 0.31},
+            {"Feature Set": "10 standard drill features", "Grade": "Run blocking", "r": 0.25},
+            {"Feature Set": "+ Kick exit", "Grade": "Run blocking", "r": 0.23},
+            {"Feature Set": "+ Sustained accel", "Grade": "Run blocking", "r": 0.40},
+            {"Feature Set": "+ Both derived features", "Grade": "Run blocking", "r": 0.39},
+            {"Feature Set": "10 standard drill features", "Grade": "Overall", "r": 0.37},
+            {"Feature Set": "+ Kick exit", "Grade": "Overall", "r": 0.42},
+            {"Feature Set": "+ Sustained accel", "Grade": "Overall", "r": 0.44},
+            {"Feature Set": "+ Both derived features", "Grade": "Overall", "r": 0.47},
+        ]
+    )
+    set_order = ["10 standard drill features", "+ Kick exit", "+ Sustained accel", "+ Both derived features"]
+    chart = (
+        alt.Chart(lift_df)
+        .mark_bar(cornerRadiusEnd=4)
+        .encode(
+            x=alt.X("Feature Set:N", sort=set_order, title=None, axis=alt.Axis(labelAngle=-12)),
+            xOffset=alt.XOffset("Grade:N", sort=["Pass protection", "Run blocking", "Overall"]),
+            y=alt.Y("r:Q", title="Held-out rank correlation (r)", scale=alt.Scale(domain=[0, 0.55])),
+            color=alt.Color(
+                "Grade:N",
+                title=None,
+                scale=alt.Scale(domain=["Pass protection", "Run blocking", "Overall"], range=[BLUE, TEAL, ORANGE]),
+                legend=alt.Legend(orient="top"),
+            ),
+            tooltip=["Feature Set", "Grade", alt.Tooltip("r:Q", format="+.2f", title="Held-out r")],
+        )
+        .properties(height=340)
+    )
+    st.altair_chart(chart, width="stretch")
+
+st.divider()
+
+# ---- 2. Notebook Figures from src/eda_ol/ol_eda.ipynb ----
+st.subheader("Key Plots From the OL Modeling Study")
+figs = load_notebook_figures()
+if figs:
+    tab1, tab2, tab3, tab4 = st.tabs(
+        ["Model Comparison (CV)", "Top-12 Selected Features", "Key Drill Mechanics", "All 10 OL Drills"]
+    )
+    with tab1:
+        if "model_comparison" in figs:
+            st.image(figs["model_comparison"], width="stretch")
+        summary = pd.DataFrame(
             [
-                {"Target": "Pass protection", "Model": "Base combine & college", "r": 0.08},
-                {"Target": "Pass protection", "Model": "Top 12 movement features", "r": 0.45},
-                {"Target": "Run blocking", "Model": "Base combine & college", "r": -0.05},
-                {"Target": "Run blocking", "Model": "Top 12 movement features", "r": 0.43},
-                {"Target": "Overall blocking", "Model": "Base combine & college", "r": -0.03},
-                {"Target": "Overall blocking", "Model": "Top 12 movement features", "r": 0.59},
-                {"Target": "Playing time", "Model": "Base combine & college", "r": 0.60},
-                {"Target": "Playing time", "Model": "Top 12 movement features", "r": 0.14},
+                {"Grade": "Pass protection", "Linemen (n)": 120, "Base r [90% CI]": "+0.08 [-0.05, +0.21]",
+                 "Top-12 Movement r [90% CI]": "+0.45 [+0.34, +0.55]", "Top vs Bottom Third": "1.8 pressure prob pts/block (1.1 sd)"},
+                {"Grade": "Run blocking", "Linemen (n)": 75, "Base r [90% CI]": "-0.05 [-0.21, +0.11]",
+                 "Top-12 Movement r [90% CI]": "+0.43 [+0.27, +0.57]", "Top vs Bottom Third": "3.3 success-rate pts (1.1 sd)"},
+                {"Grade": "Overall blocking", "Linemen (n)": 75, "Base r [90% CI]": "-0.03 [-0.19, +0.12]",
+                 "Top-12 Movement r [90% CI]": "+0.59 [+0.45, +0.68]", "Top vs Bottom Third": "1.4 sd"},
             ]
         )
-        target_order = ["Pass protection", "Run blocking", "Overall blocking", "Playing time"]
+        st.dataframe(summary, hide_index=True, width="stretch")
+
+    with tab2:
+        st.caption("Which combine movement features the top-12 ridge model selects most consistently across 250 CV folds.")
+        if "top_features" in figs:
+            st.image(figs["top_features"], width="stretch")
+
+    with tab3:
+        st.caption("The two key mechanics driving the model: redirecting out of the kick-slide (Pass-Rush Drop) and sustained acceleration (Five-Yard Wave).")
+        if "drop_mechanics" in figs:
+            st.image(figs["drop_mechanics"], caption="Pass-rush drop segmentation: kick-slide, set, and retreat.", width="stretch")
+        if "kick_matching" in figs:
+            st.image(figs["kick_matching"], caption="Step-matched kick apex comparison (lifts solo pass protection r from +0.22 to +0.32).", width="stretch")
+        if "wave_accel" in figs:
+            st.image(figs["wave_accel"], caption="Five-yard wave sustained acceleration away from the coach (solo run blocking r = +0.41).", width="stretch")
+
+    with tab4:
+        st.caption("10 Hz tracking trajectories across all 10 Combine drills evaluated for offensive linemen.")
+        if "ten_drills" in figs:
+            st.image(figs["ten_drills"], width="stretch")
+else:
+    st.info("Notebook figures not found at `src/eda_ol/ol_eda.ipynb`.")
+
+st.divider()
+
+# ---- 3. Live Pass-Protection Grades from SQLite ----
+st.subheader("Live NFL Pass-Protection Leaderboard (2023–2025 OL)")
+st.caption(
+    "Computed directly from `bdb2027.sqlite`: peak pressure probability points saved per block vs. the average for the same position and game type (Empirical Bayes shrunk)."
+)
+
+ol_grades, by_ctx = ol_pass_protection()
+ol_filtered = ol_grades[ol_grades["draft_year"].isin(years)].copy()
+
+spot_choice = st.radio(
+    "OL Position",
+    ["All", "T", "G", "C"],
+    horizontal=True,
+    format_func=lambda p: {"All": "All OL (T, G, C)", "T": "Tackles (T)", "G": "Guards (G)", "C": "Centers (C)"}[p],
+    label_visibility="collapsed",
+)
+if spot_choice != "All":
+    ol_filtered = ol_filtered[ol_filtered["pos"] == spot_choice]
+
+if ol_filtered.empty:
+    st.info("No offensive linemen match the current filters.")
+else:
+    top15 = ol_filtered.sort_values("pass_pro_pts_saved", ascending=False).head(15).copy()
+    top15["label"] = top15["display_name"] + " (" + top15["pos"] + ", " + top15["draft_year"].astype(str) + ")"
+
+    c_left, c_right = st.columns([3, 2])
+    with c_left:
         bars = (
-            alt.Chart(model_df)
-            .mark_bar(cornerRadiusEnd=4)
+            alt.Chart(top15)
+            .mark_bar(color=BLUE, cornerRadiusEnd=4)
             .encode(
-                x=alt.X("Target:N", sort=target_order, title=None, axis=alt.Axis(labelAngle=0)),
-                xOffset=alt.XOffset("Model:N", sort=["Base combine & college", "Top 12 movement features"]),
-                y=alt.Y("r:Q", title="Held-out rank correlation (r)", scale=alt.Scale(domain=[-0.15, 0.72])),
-                color=alt.Color(
-                    "Model:N",
-                    title=None,
-                    scale=alt.Scale(domain=["Base combine & college", "Top 12 movement features"], range=[GRAY, BLUE]),
-                    legend=alt.Legend(orient="top"),
-                ),
-                tooltip=["Target", "Model", alt.Tooltip("r:Q", format="+.2f", title="Held-out r")],
+                x=alt.X("pass_pro_pts_saved:Q", title="Pressure probability pts saved per block (higher = better)"),
+                y=alt.Y("label:N", sort="-x", title=None),
+                tooltip=[
+                    alt.Tooltip("display_name:N", title="Player"),
+                    alt.Tooltip("pos:N", title="Position"),
+                    alt.Tooltip("draft_year:O", title="Combine class"),
+                    alt.Tooltip("draft_round:Q", title="Draft round"),
+                    alt.Tooltip("pass_blocks:Q", format=",.0f", title="Pass blocks"),
+                    alt.Tooltip("pass_pro_pts_saved:Q", format="+.2f", title="Pts saved / block"),
+                ],
             )
         )
-        zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#888", strokeWidth=1).encode(y="y:Q")
-        st.altair_chart((bars + zero).properties(height=340), width="stretch")
+        labels = bars.mark_text(align="left", dx=5, fontSize=11, color="#222").encode(
+            text=alt.Text("pass_pro_pts_saved:Q", format="+.2f")
+        )
+        st.altair_chart((bars + labels).properties(height=420), width="stretch")
 
-    with right:
-        st.subheader("Lift From Custom Movement Features")
+    with c_right:
+        st.markdown("**Why position & game-type adjustment matters**")
+        st.caption("Mean peak pressure probability allowed (%) across 57,465 pass blocks:")
+        st.dataframe(by_ctx, hide_index=True, width="stretch")
         st.caption(
-            "Adding two engineered features (step-matched kick exit & wave sustained acceleration) to 10 standard drill features."
+            "Tackles face edge rushers in open space (~8 pts more pressure than centers), and preseason games allow ~4 pts less pressure than regular season."
         )
-        lift_df = pd.DataFrame(
-            [
-                {"Feature Set": "10 standard drill features", "Grade": "Pass protection", "r": 0.15},
-                {"Feature Set": "+ Kick exit", "Grade": "Pass protection", "r": 0.32},
-                {"Feature Set": "+ Sustained accel", "Grade": "Pass protection", "r": 0.15},
-                {"Feature Set": "+ Both derived features", "Grade": "Pass protection", "r": 0.31},
-                {"Feature Set": "10 standard drill features", "Grade": "Run blocking", "r": 0.25},
-                {"Feature Set": "+ Kick exit", "Grade": "Run blocking", "r": 0.23},
-                {"Feature Set": "+ Sustained accel", "Grade": "Run blocking", "r": 0.40},
-                {"Feature Set": "+ Both derived features", "Grade": "Run blocking", "r": 0.39},
-                {"Feature Set": "10 standard drill features", "Grade": "Overall", "r": 0.37},
-                {"Feature Set": "+ Kick exit", "Grade": "Overall", "r": 0.42},
-                {"Feature Set": "+ Sustained accel", "Grade": "Overall", "r": 0.44},
-                {"Feature Set": "+ Both derived features", "Grade": "Overall", "r": 0.47},
-            ]
-        )
-        set_order = ["10 standard drill features", "+ Kick exit", "+ Sustained accel", "+ Both derived features"]
-        chart = (
-            alt.Chart(lift_df)
-            .mark_bar(cornerRadiusEnd=4)
-            .encode(
-                x=alt.X("Feature Set:N", sort=set_order, title=None, axis=alt.Axis(labelAngle=-12)),
-                xOffset=alt.XOffset("Grade:N", sort=["Pass protection", "Run blocking", "Overall"]),
-                y=alt.Y("r:Q", title="Held-out rank correlation (r)", scale=alt.Scale(domain=[0, 0.55])),
-                color=alt.Color(
-                    "Grade:N",
-                    title=None,
-                    scale=alt.Scale(domain=["Pass protection", "Run blocking", "Overall"], range=[BLUE, TEAL, ORANGE]),
-                    legend=alt.Legend(orient="top"),
-                ),
-                tooltip=["Feature Set", "Grade", alt.Tooltip("r:Q", format="+.2f", title="Held-out r")],
-            )
-            .properties(height=340)
-        )
-        st.altair_chart(chart, width="stretch")
-
-    st.divider()
-
-    # ---- 2. Notebook Figures from src/eda_ol/ol_eda.ipynb ----
-    st.subheader("Key Plots From the OL Modeling Study")
-    figs = load_notebook_figures()
-    if figs:
-        tab1, tab2, tab3, tab4 = st.tabs(
-            ["Model Comparison (CV)", "Top-12 Selected Features", "Key Drill Mechanics", "All 10 OL Drills"]
-        )
-        with tab1:
-            if "model_comparison" in figs:
-                st.image(figs["model_comparison"], width="stretch")
-            summary = pd.DataFrame(
-                [
-                    {"Grade": "Pass protection", "Linemen (n)": 120, "Base r [90% CI]": "+0.08 [-0.05, +0.21]",
-                     "Top-12 Movement r [90% CI]": "+0.45 [+0.34, +0.55]", "Top vs Bottom Third": "1.8 pressure prob pts/block (1.1 sd)"},
-                    {"Grade": "Run blocking", "Linemen (n)": 75, "Base r [90% CI]": "-0.05 [-0.21, +0.11]",
-                     "Top-12 Movement r [90% CI]": "+0.43 [+0.27, +0.57]", "Top vs Bottom Third": "3.3 success-rate pts (1.1 sd)"},
-                    {"Grade": "Overall blocking", "Linemen (n)": 75, "Base r [90% CI]": "-0.03 [-0.19, +0.12]",
-                     "Top-12 Movement r [90% CI]": "+0.59 [+0.45, +0.68]", "Top vs Bottom Third": "1.4 sd"},
-                ]
-            )
-            st.dataframe(summary, hide_index=True, width="stretch")
-
-        with tab2:
-            st.caption("Which combine movement features the top-12 ridge model selects most consistently across 250 CV folds.")
-            if "top_features" in figs:
-                st.image(figs["top_features"], width="stretch")
-
-        with tab3:
-            st.caption("The two key mechanics driving the model: redirecting out of the kick-slide (Pass-Rush Drop) and sustained acceleration (Five-Yard Wave).")
-            if "drop_mechanics" in figs:
-                st.image(figs["drop_mechanics"], caption="Pass-rush drop segmentation: kick-slide, set, and retreat.", width="stretch")
-            if "kick_matching" in figs:
-                st.image(figs["kick_matching"], caption="Step-matched kick apex comparison (lifts solo pass protection r from +0.22 to +0.32).", width="stretch")
-            if "wave_accel" in figs:
-                st.image(figs["wave_accel"], caption="Five-yard wave sustained acceleration away from the coach (solo run blocking r = +0.41).", width="stretch")
-
-        with tab4:
-            st.caption("10 Hz tracking trajectories across all 10 Combine drills evaluated for offensive linemen.")
-            if "ten_drills" in figs:
-                st.image(figs["ten_drills"], width="stretch")
-    else:
-        st.info("Notebook figures not found at `src/eda_ol/ol_eda.ipynb`.")
-
-    st.divider()
-
-    # ---- 3. Live Pass-Protection Grades from SQLite ----
-    st.subheader("Live NFL Pass-Protection Leaderboard (2023–2025 OL)")
-    st.caption(
-        "Computed directly from `bdb2027.sqlite`: peak pressure probability points saved per block vs. the average for the same position and game type (Empirical Bayes shrunk)."
-    )
-
-    ol_grades, by_ctx = ol_pass_protection()
-    ol_filtered = ol_grades[ol_grades["draft_year"].isin(years)].copy()
-
-    spot_choice = st.radio(
-        "OL Position",
-        ["All", "T", "G", "C"],
-        horizontal=True,
-        format_func=lambda p: {"All": "All OL (T, G, C)", "T": "Tackles (T)", "G": "Guards (G)", "C": "Centers (C)"}[p],
-        label_visibility="collapsed",
-    )
-    if spot_choice != "All":
-        ol_filtered = ol_filtered[ol_filtered["pos"] == spot_choice]
-
-    if ol_filtered.empty:
-        st.info("No offensive linemen match the current filters.")
-    else:
-        top15 = ol_filtered.sort_values("pass_pro_pts_saved", ascending=False).head(15).copy()
-        top15["label"] = top15["display_name"] + " (" + top15["pos"] + ", " + top15["draft_year"].astype(str) + ")"
-        x_max = max(5.0, float(top15["pass_pro_pts_saved"].max()) + 0.7)
-
-        c_left, c_right = st.columns([3, 2])
-        with c_left:
-            bars = (
-                alt.Chart(top15)
-                .mark_bar(color=BLUE, cornerRadiusEnd=4)
-                .encode(
-                    x=alt.X(
-                        "pass_pro_pts_saved:Q",
-                        title="Pressure probability pts saved per block (higher = better)",
-                        scale=alt.Scale(domain=[0, x_max]),
-                    ),
-                    y=alt.Y("label:N", sort="-x", title=None),
-                    tooltip=[
-                        alt.Tooltip("display_name:N", title="Player"),
-                        alt.Tooltip("pos:N", title="Position"),
-                        alt.Tooltip("draft_year:O", title="Combine class"),
-                        alt.Tooltip("draft_round:Q", title="Draft round"),
-                        alt.Tooltip("pass_blocks:Q", format=",.0f", title="Pass blocks"),
-                        alt.Tooltip("pass_pro_pts_saved:Q", format="+.2f", title="Pts saved / block"),
-                    ],
-                )
-            )
-            labels = bars.mark_text(align="left", dx=5, fontSize=11).encode(
-                text=alt.Text("pass_pro_pts_saved:Q", format="+.2f")
-            )
-            st.altair_chart((bars + labels).properties(height=420), width="stretch")
-
-        with c_right:
-            st.markdown("**Why position & game-type adjustment matters**")
-            st.caption("Mean peak pressure probability allowed (%) across 57,465 pass blocks:")
-            st.dataframe(by_ctx, hide_index=True, width="stretch")
-            st.caption(
-                "Tackles face edge rushers in open space (~8 pts more pressure than centers), and preseason games allow ~4 pts less pressure than regular season."
-            )
