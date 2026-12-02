@@ -21,7 +21,7 @@ def main():
             load.load()
         elif args.fresh:
             run_setup = True
-            print("Forcing a fresh load and cleaning of the data...")
+            print("Forcing a fresh load and cleaning of the data, this may take a few minutes...")
             load.load()
         else:
             res = input(f"Database already exists at {db_path}. Do you wish to proceed with loading process anyways? (y/n): ")
