@@ -48,7 +48,7 @@ from the repository's root directory. This will:
         - An entire row of `NaN` values will be dropped.
         - `NaN` values in understandable places are kept. For example, in the table created for `player_play.csv`, it is acceptable for a player on defense to have a `NaN` value in the `route_ran` field, since that field is actually not applicable to them and the value should represent that.
     4. Save the data to a new SQLite table, named `df_<original_table_name>` to distinguish it from its raw counterpart.
-3. Launch the Streamlit visualization dashboard, which can be accessed at the address `localhost:8501` in a browser. The dashboard show will show results of the Offensive Line analysis (more details below), visualizes player movement data during drills, and provides analysis of different sets of fields. Each of the different interactive sections allows a user to filter for different players, drills, draft years, and more.
+3. Launch the Streamlit visualization dashboard, which can be accessed at the address `localhost:8501` in a browser. The dashboard show will show results of the Offensive Line analysis (more details below), visualizes player movement data during drills, and provides analysis of different sets of fields. Each of the different interactive sections allows a user to filter for different players, drills, draft years, and more. The Streamlit app can be closed by pressing `Ctrl+C` in the terminal where `main.py` was run.
 
 There are three command line flags that `main.py` can interpret:
 - `-v` or `--verbose`: This enables verbose outputs during the cleaning process.
